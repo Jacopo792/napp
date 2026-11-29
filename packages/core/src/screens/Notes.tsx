@@ -3955,6 +3955,12 @@ function ArchiveScreen({ onReopen }: { onReopen: () => void }) {
           setSettingsSection(undefined);
         }}
         onLock={() => void handleLock()}
+        onSearch={() => {
+          setSettingsOpen(false);
+          setSettingsSection(undefined);
+          setPaletteQuery("settings ");
+          setPaletteOpen(true);
+        }}
         onWhatsNewRead={markWhatsNewRead}
         whatsNewSeen={flags.whatsNewSeen}
         whatsNewUnseen={whatsNewUnseen}

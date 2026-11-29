@@ -16439,3 +16439,173 @@ button.sheet-chip:hover,
     backdrop-filter: none;
   }
 }
+
+/* ── Settings: glass cards (2026-11-29) ──────────────────────────────────────
+   Who you are in a band at the top, the page's name large under it with the
+   way to search beside it, and every row a card of its own in the panel's
+   glass: a little of the light let through, a lit top edge, the faintest
+   shadow under it. Separate cards, never one long slab; no white of its own. */
+.settings-panel {
+  --settings-card: color-mix(in srgb, white 38%, transparent);
+  --settings-card-rim: rgb(255 255 255 / 0.9);
+}
+
+:root[data-theme="dark"] .settings-panel {
+  --settings-card: color-mix(in srgb, white 6%, transparent);
+  --settings-card-rim: rgb(255 255 255 / 0.1);
+}
+
+.settings-panel .settings-header {
+  height: 60px;
+  padding: 0 14px 0 20px;
+}
+
+.settings-panel .settings-header .settings-identity {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.settings-title-row {
+  display: flex;
+  width: calc(100% - 48px);
+  max-width: 37rem;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+  margin: 4px auto 0;
+}
+
+.settings-title-row h2 {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.02em;
+}
+
+.settings-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink-4);
+  font-size: var(--text-sm);
+  transition: background-color var(--dur-fast) var(--ease-press);
+}
+
+.settings-search:hover {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  color: var(--ink-3);
+}
+
+.settings-scroll h3 {
+  font-size: var(--text-2xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.settings-panel :is(.appearance-controls, .settings-facts) {
+  display: grid;
+  gap: 6px;
+  border-top: 0;
+}
+
+.settings-panel .settings-scroll :is(.appearance-row, .settings-facts > div),
+.settings-panel .account-row {
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--settings-card);
+  box-shadow:
+    inset 0 0.5px 0 var(--settings-card-rim),
+    0 0 0 0.5px color-mix(in srgb, var(--ink) 10%, transparent),
+    0 2px 6px color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+.settings-panel .settings-scroll .appearance-row::after,
+.settings-panel .account-row::before {
+  display: none;
+}
+
+/* The glyph leads each card, bare: the card is already the shape. */
+.settings-panel .settings-lead,
+.settings-panel .account-tile {
+  display: flex;
+  width: 20px;
+  height: 20px;
+  border-radius: 0;
+  background: none;
+  color: var(--ink-3);
+}
+
+.settings-panel :is(.appearance-row, .account-row, .settings-facts > div) {
+  gap: 12px;
+}
+
+/* Cards a hand narrower than the column could hold, so a row reads as one
+   thing and not as a slab with a name at one end and a switch at the other. */
+.settings-panel .settings-scroll > section,
+.settings-title-row {
+  max-width: 32rem;
+}
+
+/* Account's rows were their own plates of a group; now they are the same
+   cards as every other row, with the same air between them. */
+.settings-panel .account-group {
+  display: grid;
+  gap: 6px;
+  overflow: visible;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.settings-panel .account-groups h3 {
+  margin: 22px 2px 12px;
+  color: var(--ink-4);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+}
+
+.settings-panel .account-groups h3:first-child {
+  margin-top: 0;
+}
+
+.settings-panel .account-row-label {
+  font-weight: var(--weight-regular);
+}
+
+.settings-panel .account-row:is(button, a):hover {
+  background: color-mix(in srgb, var(--ink) 3%, var(--settings-card));
+}
+
+/* The card just changed is veiled in the accent, which then fades. */
+.settings-panel .appearance-row.is-changed {
+  isolation: isolate;
+}
+
+.settings-panel .appearance-row.is-changed::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  animation: settings-row-veil calc(var(--motion-shape) * 3) var(--ease) both;
+  content: "";
+}
+
+@keyframes settings-row-veil {
+  0%,
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

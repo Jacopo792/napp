@@ -24,6 +24,30 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.0.3",
+    date: "2026-11-29",
+    headline: "A new look for Settings",
+    sections: [
+      {
+        heading: "Settings",
+        items: [
+          {
+            title: "Every setting on a card of its own",
+            text: "Each setting now sits on its own glass card, with its icon beside it, and the card you just changed glows briefly in your accent colour.",
+          },
+          {
+            title: "Your name at the top, search beside the title",
+            text: "Settings show who is signed in above a larger page title, and Search settings opens Spotlight on them.",
+          },
+          {
+            title: "Account matches the rest",
+            text: "The Account page uses the same cards as every other page of Settings.",
+          },
+        ],
+      },
+    ],
+  },
+  {
     version: "1.0.2",
     date: "2026-11-27",
     headline: "Writing tools on one row and a steadier start",

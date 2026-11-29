@@ -166,6 +166,17 @@ function RowLead({ icon, label, hint }: { icon: ReactNode; label: string; hint?:
   );
 }
 
+/** Veil the row a reader just changed, restarting the fade on each change.
+ *  The class is added outside React: no prop owns it, and the row re-renders
+ *  with the same className, so React leaves it alone. */
+function veilChangedRow(event: { target: EventTarget }) {
+  const row = (event.target as Element).closest?.(".appearance-row");
+  if (!(row instanceof HTMLElement)) return;
+  row.classList.remove("is-changed");
+  void row.offsetWidth;
+  row.classList.add("is-changed");
+}
+
 /** The appearance sliders, on the same control as the reading axes. They were
  *  bare `input[type=range]`, so the browser painted a blue nobody chose — two
  *  tabs of one dialog showing the same control two different ways. */
@@ -371,6 +382,7 @@ export function SettingsPanel({
   onAutoLockChange,
   onClose,
   onLock,
+  onSearch,
   onWhatsNewRead,
   whatsNewSeen,
   whatsNewUnseen = false,
@@ -439,6 +451,8 @@ export function SettingsPanel({
   onAutoLockChange: (minutes: AutoLockMinutes) => void;
   onClose: () => void;
   onLock: () => void;
+  /** Settings are searched where everything is: Spotlight, opened on them. */
+  onSearch?: () => void;
   /** Release notes live here, beside the version they describe. */
   /** The What's New page was opened: everything on it is read. */
   onWhatsNewRead: () => void;
@@ -654,19 +668,6 @@ export function SettingsPanel({
       >
         <div className="settings-body">
           <nav className="settings-nav" aria-label="Settings sections">
-            {/* Who this is, at the head of the rail rather than in a column of
-                its own on the far side. It was a standing summary opposite the
-                form, and everything it said the form said too — the one thing
-                it added was the answer to "which account is this?", which
-                belongs beside the way out, not beside the controls. */}
-            <div className="settings-identity">
-              <Avatar url={avatarUrl} name={profile.nickname} email={email} />
-              <div className="min-w-0">
-                <b>{profile.nickname || email.split("@")[0]}</b>
-                <small>{email}</small>
-              </div>
-            </div>
-
             <div ref={navList} className="settings-nav-list">
               {marker && (
                 <span
@@ -714,8 +715,17 @@ export function SettingsPanel({
             {/* The pane names what it holds, the way System Settings does —
                 a big "Settings" over everything, with a sentence under it,
                 named the window rather than the page you were on. */}
+            {/* Who this is, and the way out of the window, in a band above
+                the page; the page's own name below it, large, with the way
+                to find any setting beside it. */}
             <header className="settings-header">
-              <h2 id="settings-title">{sectionName}</h2>
+              <div className="settings-identity">
+                <Avatar url={avatarUrl} name={profile.nickname} email={email} />
+                <div className="min-w-0">
+                  <b>{profile.nickname || email.split("@")[0]}</b>
+                  <small>{email}</small>
+                </div>
+              </div>
               <button
                 type="button"
                 aria-label="Close"
@@ -725,7 +735,23 @@ export function SettingsPanel({
                 <X size={18} />
               </button>
             </header>
-            <div className="settings-scroll">
+            <div className="settings-title-row">
+              <h2 id="settings-title">{sectionName}</h2>
+              {onSearch && (
+                <button type="button" className="settings-search press" onClick={onSearch}>
+                  <Search size={14} />
+                  Search settings
+                </button>
+              )}
+            </div>
+            <div
+              className="settings-scroll"
+              onChange={veilChangedRow}
+              onClick={(event) => {
+                if ((event.target as Element).closest(".settings-segment button"))
+                  veilChangedRow(event);
+              }}
+            >
               {section === "profile" && (
                 <section>
                   <div className="profile-portrait">

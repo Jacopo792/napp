@@ -3,6 +3,16 @@
 This file records user-visible changes and security-relevant architecture
 changes. The commit history remains the detailed engineering record.
 
+## 1.0.3 – 2026-11-29
+
+### Changed
+
+- Settings rows are separate glass cards with their icon, and the card just
+  changed briefly takes the accent colour.
+- Settings show the signed-in person above a larger page title, with a Search
+  settings button that opens Spotlight on them.
+- The Account page uses the same cards as the rest of Settings.
+
 ## 1.0.2 – 2026-11-27
 
 ### Changed
