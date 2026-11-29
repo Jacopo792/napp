@@ -353,13 +353,20 @@ export function createCollaborationServer(config: CollaborationConfig): Server<C
     async connected({ connection }) {
       proved.set(connection, Date.now());
       void refreshHidden(connection);
+      /* `onClose` only queues a callback: a socket that closed while this
+         async hook was still running never calls it, and the interval would
+         outlive its connection — asking a dead socket forever and holding the
+         process open. So it stops itself once the token goes stale, and it
+         never keeps the process alive on its own. */
       const timer = setInterval(() => {
         if (Date.now() - (proved.get(connection) ?? 0) > 2 * tokenRefresh) {
+          clearInterval(timer);
           connection.close();
           return;
         }
         connection.requestToken();
       }, tokenRefresh);
+      timer.unref();
       connection.onClose(() => clearInterval(timer));
     },
 
