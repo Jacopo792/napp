@@ -170,7 +170,14 @@ describe("the collaboration server", { skip }, () => {
   });
 
   after(async () => {
-    for (const socket of sockets) socket.destroy();
+    /* A socket the server closed less than a second ago already has a
+       reconnect timer pending, and `destroy()` does not cancel it: the socket
+       comes back, finds the server gone and retries forever, holding the
+       process open. Hocuspocus provider 4.6.0. */
+    for (const socket of sockets) {
+      socket.connect = async () => {};
+      socket.destroy();
+    }
     await server?.destroy();
   });
 
