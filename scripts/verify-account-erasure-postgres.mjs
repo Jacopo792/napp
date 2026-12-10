@@ -79,6 +79,7 @@ try {
     insert into public.notes(id,archive_id,owner_id,title,content,content_version,created_at,updated_at)
       values ('${owned}','${shared}','${one}','Owned','{"type":"doc","imageId":"${file}"}',1,now(),now()),
       ('${kept}','${shared}','${two}','Kept','{"type":"doc","imageId":"${keptFile}"}',1,now(),now());
+    update public.notes set author_id = '${one}' where id = '${kept}';
     insert into public.note_documents(note_id,archive_id,state) values ('${owned}','${shared}','\\x1234'),('${kept}','${shared}','\\x5678');
     insert into public.note_versions(note_id,archive_id,content,author_ids) values
       ('${owned}','${shared}','{}',array['${one}']::uuid[]),
@@ -248,6 +249,10 @@ try {
   stage = "finish and verify cascades, tombstones and old JWTs";
   assert.equal(await scalar("select public.finish_account_erasure($1)", [one]), true);
   assert.equal(await scalar("select count(*)::int from auth.users where id=$1", [one]), 0);
+  assert.deepEqual(
+    (await db.query("select owner_id, author_id from public.notes where id=$1", [kept])).rows,
+    [{ owner_id: two, author_id: null }],
+  );
   assert.equal(await scalar("select created_by from public.archives where id=$1", [shared]), null);
   assert.equal(
     await scalar("select count(*)::int from public.media_text where archive_id=$1", [shared]),
@@ -491,23 +496,59 @@ try {
   await asUser(two);
   await db.query("select public.unblock_user($1)", [three]);
   assert.equal(await scalar("select count(*)::int from public.notes where id=$1", [safetyNote]), 1);
-  await asUser(three);
-  const spoofed = crypto.randomUUID();
+  const partnerFolder = crypto.randomUUID();
   await db.query(
-    "insert into public.notes(id,archive_id,owner_id,created_at,updated_at) values ($1,$2,$3,now(),now())",
-    [spoofed, safetyArchive, two],
+    "insert into public.folders(id,archive_id,owner_id,name) values ($1,$2,$3,'Partner folder')",
+    [partnerFolder, safetyArchive, two],
   );
-  assert.equal(
-    await scalar("select owner_id from public.notes where id=$1", [spoofed]),
+  stage = "creating a note inside a partner's notebook preserves its scope and author";
+  await asUser(three);
+  const partnerNote = crypto.randomUUID();
+  await assert.rejects(
+    db.query(
+      "insert into public.notes(id,archive_id,owner_id,created_at,updated_at) values ($1,$2,$3,now(),now())",
+      [partnerNote, safetyArchive, outsider],
+    ),
+    /row-level security/,
+  );
+  await db.query(
+    "insert into public.notes(id,archive_id,owner_id,author_id,folder_id,created_at,updated_at) values ($1,$2,$3,$3,$4,now(),now())",
+    [partnerNote, safetyArchive, two, partnerFolder],
+  );
+  await db.query("update public.notes set owner_id=$2, author_id=$3 where id=$1", [
+    partnerNote,
     three,
-    "Server stamps the real author",
+    two,
+  ]);
+  assert.deepEqual(
+    (
+      await db.query("select owner_id, author_id, folder_id from public.notes where id=$1", [
+        partnerNote,
+      ])
+    ).rows,
+    [{ owner_id: two, author_id: three, folder_id: partnerFolder }],
   );
-  await db.query("update public.notes set owner_id=$1 where id=$2", [two, spoofed]);
+  await asUser(two);
+  await db.query("select public.block_user($1)", [three]);
   assert.equal(
-    await scalar("select owner_id from public.notes where id=$1", [spoofed]),
-    three,
-    "Attribution cannot be rewritten to evade a block",
+    await scalar("select count(*)::int from public.notes where id=$1", [partnerNote]),
+    0,
+    "A blocked author's note stays hidden even in the blocker's notebook",
   );
+  await assert.rejects(
+    db.query("select public.save_restore_checkpoint($1,'','{}',null)", [partnerNote]),
+    /view only/,
+  );
+  await db.query("select public.unblock_user($1)", [three]);
+  const partnerReport = await scalar("select public.report_safety_issue('harassment',$1)", [
+    partnerNote,
+  ]);
+  await asUser(null);
+  assert.equal(
+    await scalar("select target_user_id from private.safety_reports where id=$1", [partnerReport]),
+    three,
+  );
+  stage = "safety reporting and blocking with actual RLS roles";
   await asUser(two);
   const secondReport = await scalar("select public.report_safety_issue('harassment',$1)", [
     safetyNote,
@@ -756,8 +797,8 @@ try {
     await scalar("select count(*)::int from private.safety_reports where target_user_id=$1", [
       three,
     ]),
-    1,
-    "Erasure keeps the report and its target UUID",
+    2,
+    "Erasure keeps both reports and their target UUID",
   );
 
   stage = "terms are recorded on the server and restricted accounts cannot share";
