@@ -277,10 +277,12 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
       pages: write
       id-token: write
     env:
+      PAGES_ARTIFACT_NAME: github-pages-${{ github.run_attempt }}
       VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
       # The collaboration server on Render. Public, like the two above.
@@ -349,11 +351,31 @@ jobs:
         run: pnpm verify:deployment
 
       - uses: actions/upload-pages-artifact@v3
+        id: pages-artifact
         with:
+          name: ${{ env.PAGES_ARTIFACT_NAME }}
           path: apps/web/dist
+
+      # A successful upload can take a moment to appear in artifact listings.
+      - name: Wait for the Pages artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.pages-artifact.outputs.artifact_id }}
+        run: |
+          endpoint="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$PAGES_ARTIFACT_NAME"
+          for _ in {1..15}; do
+            if gh api "$endpoint" --jq '.artifacts[].id' | grep -Fxq "$ARTIFACT_ID"; then
+              exit 0
+            fi
+            sleep 4
+          done
+          echo "::error::The uploaded Pages artifact never appeared in the run."
+          exit 1
 
       - uses: actions/deploy-pages@v4
         id: deploy
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT_NAME }}
 
       - name: Deploy the Cloudflare Pages mirror
         env:
