@@ -930,233 +930,147 @@ describe("the collaboration server", { skip }, () => {
       .insert({ ...named, author_ids: [outsider.userId] });
     assert.notEqual(stranger.error, null, "an outsider named a version");
   });
-  async function trialEnds(account: Account, timestamp: number) {
-    const result = await asService(local)
-      .from("account_entitlements")
-      .update({ trial_ends_at: new Date(timestamp).toISOString() })
-      .eq("owner_id", account.userId);
-    assert.equal(result.error, null, result.error?.message);
-  }
 
-  const archivePlan = (account: Account, target: string) =>
-    account.client.rpc("archive_plan", { target_archive_id: target });
+  it("gives every account the same groups, books and history", async () => {
+    const owner = await makeAccount(local, "everything");
+    const role = (account: Account, target: string) =>
+      account.client.rpc("archive_role", { target_archive_id: target });
+    const seat = async (target: string, account: Account) => {
+      const invite = await owner.client.rpc("create_archive_invite", {
+        archive_id: target,
+        email: account.email,
+        role: "editor",
+      });
+      assert.equal(invite.error, null, invite.error?.message);
+      const claimed = await account.client.rpc("claim_archive_invite", { token: invite.data });
+      assert.equal(claimed.error, null, claimed.error?.message);
+    };
 
-  it("seats a Free guest under the owner's trial and keeps the archive readable after expiry", async () => {
-    const admin = asService(local);
-    const accountPlan = await editor.client.rpc("my_plan");
-    assert.equal(accountPlan.error, null, accountPlan.error?.message);
-    assert.equal(accountPlan.data?.plan, "plus");
-    assert.equal(accountPlan.data?.days_left, 30);
-    const selfPromotion = await mate.client
-      .from("account_entitlements")
-      .update({ plan: "plus" })
-      .eq("owner_id", mate.userId);
-    assert.ok(selfPromotion.error);
-    const otherPlan = await mate.client
-      .from("account_entitlements")
-      .select("plan")
-      .eq("owner_id", editor.userId);
-    assert.deepEqual(otherPlan.data, []);
+    // Two shared groups at once, one of them a book, with three people in it.
+    const made = [];
+    for (const archive_kind of ["notes", "document"]) {
+      const group = await owner.client.rpc("create_archive", {
+        archive_name: `Shared ${archive_kind}`,
+        archive_kind,
+      });
+      assert.equal(group.error, null, group.error?.message);
+      made.push(group.data as string);
+    }
+    const [group, book] = made;
+    const room = await owner.client.from("archives").update({ seat_limit: 8 }).in("id", made);
+    assert.equal(room.error, null, room.error?.message);
+    await seat(group, mate);
+    await seat(book, mate);
+    await seat(book, outsider);
+    for (const [account, target] of [
+      [owner, group],
+      [mate, group],
+      [outsider, book],
+    ] as const)
+      assert.equal((await role(account, target)).data, "editor");
+    assert.equal((await role(viewer, book)).data, null);
 
-    await trialEnds(mate, Date.now() - 10_000);
-    assert.equal((await mate.client.rpc("my_plan")).data?.plan, "free");
-    assert.equal((await archivePlan(mate, archiveId)).data?.can_write, true);
-    assert.equal((await archivePlan(outsider, archiveId)).data, null);
-
-    const book = await editor.client.rpc("create_archive", {
-      archive_name: "Trial book",
-      archive_kind: "document",
+    // History has no age limit, and a moment can be named.
+    const noteId = crypto.randomUUID();
+    const now = new Date().toISOString();
+    const note = await owner.client.from("notes").insert({
+      id: noteId,
+      archive_id: book,
+      owner_id: owner.userId,
+      title: "Chapter",
+      body: "",
+      content: { type: "doc", content: [] },
+      content_version: 1,
+      created_at: now,
+      updated_at: now,
     });
-    assert.equal(book.error, null, book.error?.message);
-    assert.equal((await archivePlan(mate, book.data)).data?.can_write, true);
-
-    const oldNoteId = await newNote("Before the downgrade", "This content remains readable");
-    const oldVersion = await admin
+    assert.equal(note.error, null, note.error?.message);
+    const old = await asService(local)
       .from("note_versions")
       .insert({
-        note_id: oldNoteId,
-        archive_id: archiveId,
-        title: "An older title",
+        note_id: noteId,
+        archive_id: book,
         content: { type: "doc" },
-        created_at: new Date(Date.now() - 31 * 86_400_000).toISOString(),
-      })
-      .select("id")
-      .single();
-    assert.equal(oldVersion.error, null, oldVersion.error?.message);
-    assert.equal(
-      (await mate.client.from("note_versions").select("id").eq("id", oldVersion.data!.id)).data
-        ?.length,
-      1,
-    );
-
-    const live = connect(oldNoteId, mate.token);
-    await until(() => live.provider.isSynced);
-    assert.equal(live.provider.authorizedScope, "read-write");
-    try {
-      await trialEnds(editor, Date.now() - 10_000);
-      assert.equal((await editor.client.rpc("my_plan")).data?.plan, "free");
-      assert.equal((await archivePlan(mate, archiveId)).data?.plan_writable, false);
-      assert.equal((await archivePlan(editor, book.data)).data?.plan_writable, false);
-
-      await sleep(200);
-      const reader = connect(oldNoteId, editor.token);
-      try {
-        await until(() => reader.provider.isSynced);
-        assert.equal(reader.provider.authorizedScope, "readonly");
-        assert.equal(reader.doc.getText(TITLE).toString(), "Before the downgrade");
-        append(live.doc, " [forbidden after expiry]");
-        await sleep(700);
-        assert.equal(reader.doc.getText(TITLE).toString(), "Before the downgrade");
-        assert.equal(await titleOf(oldNoteId), "Before the downgrade");
-      } finally {
-        reader.provider.destroy();
-      }
-
-      const update = await mate.client
-        .from("notes")
-        .update({ page_icon: "⭐" })
-        .eq("id", oldNoteId)
-        .select("id");
-      assert.deepEqual(update.data, []);
-      const oldVisible = await mate.client
-        .from("note_versions")
-        .select("id")
-        .eq("id", oldVersion.data!.id);
-      assert.deepEqual(oldVisible.data, []);
-      assert.equal(
-        (await admin.from("note_versions").select("id").eq("id", oldVersion.data!.id)).data?.length,
-        1,
-      );
-
-      const rejected = await editor.client.rpc("create_archive", {
-        archive_name: "Free book",
-        archive_kind: "document",
+        created_at: new Date(Date.now() - 400 * 86_400_000).toISOString(),
       });
-      assert.match(rejected.error?.message ?? "", /require Plus/);
-    } finally {
-      live.provider.destroy();
-    }
-  });
-
-  it("accepts only one Free shared group even when pending invitations are claimed together", async () => {
-    await trialEnds(editor, Date.now() - 10_000);
-    // Create two private spaces and issue both links before either seats a member.
-    const spaces = await Promise.all(
-      ["First group", "Second group"].map((archive_name) =>
-        editor.client.rpc("create_archive", { archive_name }),
-      ),
-    );
-    for (const space of spaces) assert.equal(space.error, null, space.error?.message);
-    const [first, second] = spaces.map((space) => space.data as string);
-    const invitations = await Promise.all([
-      editor.client.rpc("create_archive_invite", {
-        archive_id: first,
-        email: outsider.email,
-        role: "editor",
-      }),
-      editor.client.rpc("create_archive_invite", {
-        archive_id: second,
-        email: mate.email,
-        role: "editor",
-      }),
-    ]);
-    for (const invitation of invitations)
-      assert.equal(invitation.error, null, invitation.error?.message);
-    const claims = await Promise.all([
-      outsider.client.rpc("claim_archive_invite", { token: invitations[0].data }),
-      mate.client.rpc("claim_archive_invite", { token: invitations[1].data }),
-    ]);
-    const accepted = claims.filter((claim) => !claim.error);
-    assert.equal(accepted.length, 1);
-    const rejected = claims.find((claim) => claim.error);
-    assert.match(rejected?.error?.message ?? "", /one shared group/);
-    const thirdSeat = await editor.client.rpc("create_archive_invite", {
-      archive_id: accepted[0].data,
-      email: viewer.email,
-      role: "editor",
+    assert.equal(old.error, null, old.error?.message);
+    const named = await mate.client.from("note_versions").insert({
+      note_id: noteId,
+      archive_id: book,
+      author_ids: [mate.userId],
+      label: "First draft",
+      content: { type: "doc" },
     });
-    assert.match(thirdSeat.error?.message ?? "", /full/);
-
-    const note = await editor.client
-      .from("notes")
-      .insert({
-        archive_id: accepted[0].data,
-        owner_id: editor.userId,
-        id: crypto.randomUUID(),
-        title: "Free note",
-        body: "",
-        content: { type: "doc", content: [] },
-        content_version: 1,
-        updated_at: new Date().toISOString(),
-        created_at: new Date().toISOString(),
-      })
-      .select("id")
-      .single();
-    assert.equal(note.error, null, note.error?.message);
-    const snapshot = { type: "doc" };
-    const named = await editor.client.from("note_versions").insert({
-      note_id: note.data!.id,
-      archive_id: accepted[0].data,
-      author_ids: [editor.userId],
-      label: "Paid feature",
-      content: snapshot,
-    });
-    assert.ok(named.error);
-    const checkpoint = await editor.client.rpc("save_restore_checkpoint", {
-      target_note_id: note.data!.id,
+    assert.equal(named.error, null, named.error?.message);
+    const checkpoint = await mate.client.rpc("save_restore_checkpoint", {
+      target_note_id: noteId,
       snapshot_title: "Kept before restore",
-      snapshot_content: snapshot,
+      snapshot_content: { type: "doc" },
       snapshot_label: "Before restoring",
     });
     assert.equal(checkpoint.error, null, checkpoint.error?.message);
-    assert.equal(checkpoint.data?.label, null);
+    assert.equal(checkpoint.data?.label, "Before restoring");
+    const versions = await mate.client.from("note_versions").select("id").eq("note_id", noteId);
+    assert.equal(versions.data?.length, 3);
+
+    // Installed apps up to 1.0.3 unlock what these two answer.
+    assert.equal((await mate.client.rpc("my_plan")).data?.plan, "plus");
+    const answer = await mate.client.rpc("archive_plan", { target_archive_id: book });
+    assert.deepEqual(answer.data, {
+      plan: "plus",
+      plan_writable: true,
+      can_write: true,
+      seat_limit: 8,
+      remaining_ms: null,
+    });
   });
 
-  it("charges note and chat uploads across archives to their owner and retains media on downgrade", async () => {
+  it("charges note and chat uploads across archives to their owner, up to one ceiling", async () => {
     const owner = await makeAccount(local, "quota-owner");
-    const first = await owner.client.rpc("create_archive", { archive_name: "Storage first" });
-    const second = await owner.client.rpc("create_archive", { archive_name: "Storage second" });
-    assert.equal(first.error, null, first.error?.message);
-    assert.equal(second.error, null, second.error?.message);
-
+    const archives: string[] = [];
+    for (let index = 0; index < 5; index++) {
+      const made = await owner.client.rpc("create_archive", { archive_name: `Storage ${index}` });
+      assert.equal(made.error, null, made.error?.message);
+      archives.push(made.data as string);
+    }
+    const last = archives.pop()!;
     const original = new Uint8Array([1, 2, 3]);
-    const source = `${first.data}/${crypto.randomUUID()}`;
-    const chat = `${second.data}/${crypto.randomUUID()}.0.png`;
+    const type = { contentType: "image/png" };
     const images = owner.client.storage.from("note-images");
     const media = owner.client.storage.from("chat-media");
-    const retained = await images.upload(source, original, {
-      contentType: "image/png",
-    });
-    assert.equal(retained.error, null, retained.error?.message);
+    const sources = archives.map((archive) => `${archive}/${crypto.randomUUID()}`);
+    const chat = `${last}/${crypto.randomUUID()}.0.png`;
+    for (const source of sources) {
+      assert.match(source, /^[a-f0-9-]{36}\/[a-f0-9-]{36}$/);
+      const stored = await images.upload(source, original, type);
+      assert.equal(stored.error, null, stored.error?.message);
+    }
 
-    // Adjust the measured size of our own disposable object so the actual
-    // Storage API crosses a production-sized quota with a three-byte upload.
-    assert.match(source, /^[a-f0-9-]{36}\/[a-f0-9-]{36}$/);
+    // Adjust the measured size of our own disposable objects so the actual
+    // Storage API crosses a production-sized quota with a three-byte upload:
+    // four archives a byte short of 5 GB, four bytes short of 20 GB together.
     execFileSync(
       "supabase",
       [
         "db",
         "query",
         "--local",
-        `update storage.objects set metadata = jsonb_set(metadata, '{size}', '999999998')
-         where bucket_id = 'note-images' and name = '${source}'`,
+        `update storage.objects set metadata = jsonb_set(metadata, '{size}', '4999999999')
+         where bucket_id = 'note-images' and name in ('${sources.join("','")}')`,
       ],
       { stdio: "pipe" },
     );
     try {
-      const uploaded = await media.upload(chat, original, { contentType: "image/png" });
+      const uploaded = await media.upload(chat, original, type);
       assert.equal(uploaded.error, null, uploaded.error?.message);
-      await trialEnds(owner, Date.now() - 10_000);
-      const rejected = await media.upload(`${second.data}/${crypto.randomUUID()}.0.png`, original, {
-        contentType: "image/png",
-      });
+      const rejected = await media.upload(`${last}/${crypto.randomUUID()}.0.png`, original, type);
       assert.match(rejected.error?.message ?? "", /PT413|storage limit/i);
 
-      const downloaded = await images.download(source);
+      const downloaded = await images.download(sources[0]);
       assert.equal(downloaded.error, null, downloaded.error?.message);
       assert.deepEqual(new Uint8Array(await downloaded.data!.arrayBuffer()), original);
     } finally {
-      await images.remove([source]);
+      await images.remove(sources);
       await media.remove([chat]);
     }
   });

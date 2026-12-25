@@ -1,5 +1,4 @@
 import { AccountSettings } from "@/components/AccountSettings";
-import type { AccountPlan } from "@/lib/plan";
 import {
   Archive,
   ArchiveRestore,
@@ -341,7 +340,6 @@ export function SettingsPanel({
   kind = "notes",
   document,
   email,
-  accountPlan,
   archiveWritable,
   onAccountDeleted,
   reading,
@@ -404,7 +402,6 @@ export function SettingsPanel({
   };
   /** The account signed in, which is not the same thing as the notes on screen. */
   email: string;
-  accountPlan?: AccountPlan;
   archiveWritable: boolean;
   onAccountDeleted: () => void;
   /** Whose notes the window is currently pointed at. */
@@ -855,7 +852,7 @@ export function SettingsPanel({
 
               {section === "account" && (
                 <section>
-                  <AccountSettings email={email} plan={accountPlan} onErased={onAccountDeleted} />
+                  <AccountSettings email={email} onErased={onAccountDeleted} />
                 </section>
               )}
 

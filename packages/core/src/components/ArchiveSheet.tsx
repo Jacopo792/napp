@@ -1,4 +1,3 @@
-import { useArchivePlan } from "@/lib/usePlan";
 /* The archive on screen, opened from the switch at the top of the sidebar:
  * who is in it, how many seats it has, who is waiting to be let in.
  *
@@ -41,13 +40,11 @@ function KindPicker({
   kind,
   disabled,
   cards = false,
-  canChooseBook = true,
   onChange,
 }: {
   kind: ArchiveKind;
   disabled?: boolean;
   cards?: boolean;
-  canChooseBook?: boolean;
   onChange: (kind: ArchiveKind) => void;
 }) {
   return (
@@ -61,8 +58,7 @@ function KindPicker({
           key={preset.id}
           type="button"
           role="radio"
-          disabled={disabled || (preset.kind === "document" && !canChooseBook)}
-          title={preset.kind === "document" && !canChooseBook ? "Plus required" : undefined}
+          disabled={disabled}
           aria-checked={kind === preset.kind}
           className={`press ${kind === preset.kind ? "is-active" : ""}`}
           onClick={() => onChange(preset.kind)}
@@ -78,6 +74,7 @@ function KindPicker({
 export function ArchiveSheet({
   space,
   selfId,
+  writable,
   isDefault,
   avatarUrls,
   notes,
@@ -95,6 +92,8 @@ export function ArchiveSheet({
 }: {
   space: Space;
   selfId: string;
+  /** Whether this account edits here. Row level security has the last word. */
+  writable: boolean;
   /** The archive an account starts with: always notes, never deleted. */
   isDefault: boolean;
   avatarUrls: Record<string, string | null>;
@@ -119,10 +118,6 @@ export function ArchiveSheet({
   const [deleting, setDeleting] = useState(false);
   const [inviting, setInviting] = useState(false);
   const nameField = useRef<HTMLInputElement>(null);
-  const plan = useArchivePlan(selfId, space.archiveId);
-  const writable = plan?.can_write !== false && plan !== null;
-  const seats = plan?.seat_limit ?? space.seatLimit;
-  const configureSeats = writable && plan?.plan !== "free";
   const taken = space.members.length + invites.length;
   const alone = space.members.length <= 1;
   /* Whoever made it ends it, for everybody; leaving would keep it alive for
@@ -193,20 +188,20 @@ export function ArchiveSheet({
               type="button"
               className="press"
               aria-label="One seat fewer"
-              disabled={busy || !configureSeats || seats <= Math.max(1, taken)}
-              onClick={() => void act(() => onSeats(seats - 1))}
+              disabled={busy || !writable || space.seatLimit <= Math.max(1, taken)}
+              onClick={() => void act(() => onSeats(space.seatLimit - 1))}
             >
               <Minus size={13} />
             </button>
             <span>
-              {taken} of {seats} seats
+              {taken} of {space.seatLimit} seats
             </span>
             <button
               type="button"
               className="press"
               aria-label="One seat more"
-              disabled={busy || !configureSeats || seats >= MAX_SEATS}
-              onClick={() => void act(() => onSeats(seats + 1))}
+              disabled={busy || !writable || space.seatLimit >= MAX_SEATS}
+              onClick={() => void act(() => onSeats(space.seatLimit + 1))}
             >
               <Plus size={13} />
             </button>
@@ -230,7 +225,7 @@ export function ArchiveSheet({
             <div className="sheet-invitations">
               <Invitations
                 invites={invites}
-                seatsFull={taken >= seats}
+                seatsFull={taken >= space.seatLimit}
                 canManage={writable}
                 onCreate={onCreateInvite}
                 onRevoke={onRevokeInvite}
@@ -269,7 +264,6 @@ export function ArchiveSheet({
               <KindPicker
                 kind={space.kind}
                 disabled={busy || !writable}
-                canChooseBook={plan?.plan !== "free"}
                 onChange={(kind) => kind !== space.kind && void act(() => onKind(kind))}
               />
             </>
@@ -339,9 +333,7 @@ export function ArchiveSheet({
  *  book's tools are set from its own sheet once the window is open on it. */
 export function NewArchiveSheet({
   onCreate,
-  canCreateBook,
 }: {
-  canCreateBook: boolean;
   onCreate: (name: string, kind: ArchiveKind, features: DocumentFeatures) => Promise<void>;
 }) {
   const [name, setName] = useState("");
@@ -385,13 +377,7 @@ export function NewArchiveSheet({
           />
         </header>
         <div className="sheet-work">
-          <KindPicker
-            cards
-            kind={kind}
-            disabled={busy}
-            canChooseBook={canCreateBook}
-            onChange={setKind}
-          />
+          <KindPicker cards kind={kind} disabled={busy} onChange={setKind} />
           {status && (
             <p role="alert" className="sheet-quiet is-failure">
               {status}
@@ -400,7 +386,7 @@ export function NewArchiveSheet({
           <button
             type="submit"
             className="sheet-primary-action press"
-            disabled={busy || !name.trim() || (kind === "document" && !canCreateBook)}
+            disabled={busy || !name.trim()}
           >
             {busy ? "Creating…" : "Create"}
           </button>

@@ -8,6 +8,7 @@ import {
   join,
   showMemberNotes,
 } from "./fixture.ts";
+import { localStack } from "../local.ts";
 
 test(
   "a signed-out visit to the workspace opens sign-in",
@@ -30,7 +31,7 @@ test("the built web policy permits the API and collaboration origins @production
     .getAttribute("content");
   expect(policy).toContain("object-src 'none'");
   expect(policy).toContain("ws://127.0.0.1:1235");
-  expect(policy).toContain("https://api.stripe.com");
+  expect(policy).toContain(localStack().url);
   await expect
     .poll(() =>
       page.evaluate(

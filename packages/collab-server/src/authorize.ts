@@ -37,7 +37,6 @@ export type Lookup = (
   note: NoteRow | null;
   role: string | null;
   nickname: string;
-  remainingMs?: number;
 } | null>;
 
 export type Authorizer = (
@@ -83,13 +82,11 @@ export function createAuthorizer(
       if (!found) {
         answer = { allowed: false, reason: "Sign in again" };
       } else {
-        const deadline = found.remainingMs != null ? at + found.remainingMs : Infinity;
-        pending.validUntil = Math.min(pending.validUntil, deadline);
         const access = decideAccess(found.note, found.role, found.userId);
         answer = access.allowed
           ? {
               allowed: true,
-              readOnly: access.readOnly || now() >= deadline,
+              readOnly: access.readOnly,
               archiveId: access.archiveId,
               identity: {
                 userId: found.userId,
@@ -174,19 +171,17 @@ export function supabaseLookup(asCaller: (token: string) => SupabaseClient): Loo
         ? claimedProfile
         : await caller.from("profiles").select("nickname").eq("user_id", userId).maybeSingle();
 
-    // The caller's archive plan RPC checks the live suspension, Auth ban and
-    // session before returning any membership, even for an unexpired JWT.
+    // archive_role checks the live suspension, Auth ban and session before
+    // returning any membership, even for an unexpired JWT.
     const archive = row
-      ? await caller.rpc("archive_plan", { target_archive_id: row.archive_id })
+      ? await caller.rpc("archive_role", { target_archive_id: row.archive_id })
       : { data: null, error: null };
     if (archive.error) throw new Error(archive.error.message);
-    const access = archive.data as { can_write: boolean; remaining_ms: number | null } | null;
 
     return {
       userId,
       note: row,
-      role: access ? (access.can_write ? "editor" : "viewer") : null,
-      remainingMs: access?.remaining_ms ?? undefined,
+      role: archive.data as string | null,
       nickname: (profile.data as { nickname: string | null } | null)?.nickname ?? "",
     };
   };

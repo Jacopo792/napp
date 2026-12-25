@@ -93,7 +93,7 @@ core; each client supplies the platform integration it needs.
 | `apps/web/`               | Vite browser entry point, published to GitHub Pages.                                                               |
 | `apps/desktop/`           | Electron shell, operating-system integration and macOS/Windows packaging.                                          |
 | `packages/collab-server/` | Hocuspocus server, live-document authorisation, persistence, version history and health checks.                    |
-| `supabase/`               | Migrations, RLS policies, Storage rules, Auth email templates and Edge Functions for erasure and billing.          |
+| `supabase/`               | Migrations, RLS policies, Storage rules, Auth email templates and the account-erasure and safety Edge Functions.   |
 | `e2e/`                    | Browser smoke tests and full-stack tests against disposable local data.                                            |
 | `ops/`                    | Expected collaboration-server origins checked against deployment configuration.                                    |
 

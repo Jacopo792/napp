@@ -16,23 +16,6 @@ export function contentSecurityPolicy(env: Record<string, string | undefined>, w
   const styles = ["'self'", "'unsafe-inline'"];
 
   if (web) {
-    scripts.push("https://js.stripe.com", "https://*.js.stripe.com", "https://checkout.stripe.com");
-    frames.push(
-      "https://js.stripe.com",
-      "https://*.js.stripe.com",
-      "https://checkout.stripe.com",
-      "https://hooks.stripe.com",
-      "https://link.com",
-      "https://*.link.com",
-    );
-    connect.push(
-      "https://api.stripe.com",
-      "https://checkout.stripe.com",
-      "https://r.stripe.com",
-      "https://link.com",
-      "https://*.link.com",
-    );
-    images.push("https://*.stripe.com", "https://*.link.com");
     // GIPHY requests are served by the collaboration origin above.
     if (env.VITE_GOOGLE_DRIVE_CLIENT_ID?.trim()) {
       scripts.push("https://accounts.google.com/gsi/client", "https://apis.google.com");

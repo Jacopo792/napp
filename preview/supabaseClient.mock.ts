@@ -1,7 +1,6 @@
 /* Direct-client imports must be isolated too: safety and deletion screens in
  * a UI preview must never reach the production Auth or Functions endpoint. */
 import { restoreSession } from "./session.mock";
-import { PREVIEW_PLUS } from "./stripe.mock";
 import { POLICY_VERSION } from "../packages/core/src/lib/storePolicies";
 
 async function user() {
@@ -49,19 +48,7 @@ export const supabase = {
         : { data: null, error: new Error("Unavailable in preview") },
   from: () => ({ select: () => ({ order: async () => ({ data: [], error: null }) }) }),
   functions: {
-    invoke: async (name: string, options?: { body?: { action?: string; interval?: string } }) => {
-      if (name !== "stripe-billing")
-        return { data: null, error: new Error("Unavailable in preview") };
-      await new Promise((done) => setTimeout(done, 900));
-      /* The billing portal stand-in cancels: the next visit is the checkout again. */
-      if (options?.body?.action === "portal") {
-        sessionStorage.removeItem(PREVIEW_PLUS);
-        return { data: { url: `${location.pathname}?action=billing&interval=year` }, error: null };
-      }
-      return sessionStorage.getItem(PREVIEW_PLUS)
-        ? { data: { status: "manage" }, error: null }
-        : { data: { clientSecret: `cs_preview_${options?.body?.interval ?? "year"}`, email: (await user())?.email }, error: null };
-    },
+    invoke: async () => ({ data: null, error: new Error("Unavailable in preview") }),
   },
 };
 export const createEphemeralClient = () => supabase;

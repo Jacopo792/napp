@@ -24,6 +24,40 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.0.4",
+    date: "2026-12-25",
+    headline: "Every feature for everyone",
+    sections: [
+      {
+        heading: "Account",
+        items: [
+          {
+            title: "No more plans or trials",
+            text: "Free, Plus and the trial are gone. Every account has every feature, and there is nothing to buy.",
+          },
+          {
+            title: "Bigger groups, books and theses",
+            text: "Make as many groups as you need, each with up to eight people. Pick Book for a thesis or anything longer than a note.",
+            image: "1.0.4-new-group.jpg",
+          },
+          {
+            title: "All of a note's history",
+            text: "History goes back to the first version again, and you can name the versions you want to find later.",
+            image: "1.0.4-history.jpg",
+          },
+          {
+            title: "Groups that had become view only",
+            text: "If a group stopped taking changes when a trial ended, everyone who could edit it can edit it again.",
+          },
+          {
+            title: "The same storage for all",
+            text: "Each account holds up to 20 GB of photos and files, and each group up to 5 GB.",
+          },
+        ],
+      },
+    ],
+  },
+  {
     version: "1.0.3",
     date: "2026-11-29",
     headline: "A new look for Settings",
@@ -128,21 +162,11 @@ export const RELEASES: Release[] = [
         ],
       },
       {
-        heading: "Account and plans",
+        heading: "Account",
         items: [
           {
             title: "Manage your account from Settings",
-            text: "Settings › Account puts your plan, sign-in email, password, policies and support in one place.",
-            image: "1.0.0-account.jpg",
-          },
-          {
-            title: "See how long your Plus trial lasts",
-            text: "The Account page shows when your trial ends. Opening another group or signing in on another device keeps the same trial dates.",
-          },
-          {
-            title: "Compare Free and Plus",
-            text: "Free includes the editor, one shared group of two, 30 days of history and 1 GB of files. Plus supports groups of up to eight, books and theses, full history and 20 GB of files. The group creator's plan sets the group's limits.",
-            image: "1.0.0-plus.jpg",
+            text: "Settings › Account puts your sign-in email, password, policies and support in one place.",
           },
           {
             title: "See what account deletion removes",

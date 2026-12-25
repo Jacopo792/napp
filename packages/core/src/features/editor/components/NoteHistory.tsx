@@ -1,5 +1,4 @@
 import { SkeletonRows } from "@/components/Skeleton";
-import { useArchivePlan } from "@/lib/usePlan";
 /* What the note used to say, and who changed it.
  *
  * A column beside the page, in the comments' place and shape: the two answer
@@ -75,7 +74,6 @@ export function NoteHistory({
   onRestore,
   onClose,
 }: Props) {
-  const plan = useArchivePlan(session.userId, session.archiveId);
   const [versions, setVersions] = useState<NoteVersion[] | null>(null);
   const [failure, setFailure] = useState("");
   const [openId, setOpenId] = useState<string | null>(initialOpenId);
@@ -96,7 +94,7 @@ export function NoteHistory({
     return () => {
       live = false;
     };
-  }, [session, noteId, plan?.plan]);
+  }, [session, noteId]);
 
   /* Arrived at from the note sheet with a version named: bring it into view
      once the list exists to scroll. */
@@ -325,7 +323,7 @@ export function NoteHistory({
         </button>
       </header>
 
-      {canEdit && plan?.plan === "plus" && (
+      {canEdit && (
         <div className="note-history-name">
           {naming ? (
             <form

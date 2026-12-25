@@ -17,14 +17,9 @@ import {
   LifeBuoy,
   Mail,
   ShieldCheck,
-  Sparkle,
   Trash2,
 } from "@/components/icons";
 import { AccountDeletionForm } from "@/components/AccountDeletionForm";
-import { UpgradeSheet } from "@/components/UpgradeSheet";
-import { checkoutUrl } from "@/lib/checkout";
-import { platform } from "@/platform";
-import type { AccountPlan } from "@/lib/plan";
 import { passwordRecovery } from "@/lib/passwordRecovery";
 import { changePassword } from "@/lib/session";
 import { AccountField } from "@/components/AccountField";
@@ -244,52 +239,16 @@ function Row({
   );
 }
 
-type Open = "plans" | "email" | "password" | "delete" | null;
+type Open = "email" | "password" | "delete" | null;
 
 /** Account as the phone lays out Settings: a few named groups, a
  *  glyph per row, and every change in a window of its own. */
-export function AccountSettings({
-  email,
-  plan,
-  onErased,
-}: {
-  email?: string;
-  plan?: AccountPlan;
-  onErased?: () => void;
-}) {
+export function AccountSettings({ email, onErased }: { email?: string; onErased?: () => void }) {
   const [open, setOpen] = useState<Open>(null);
-  const checkout = checkoutUrl();
   const shut = () => setOpen(null);
-  const days = plan?.days_left ?? null;
-  const planName = !plan
-    ? "Plan"
-    : days != null
-      ? "Plus trial"
-      : plan.plan === "plus"
-        ? "Plus"
-        : "Free";
-  const planValue = !plan
-    ? "Unavailable"
-    : days != null
-      ? `${days} ${days === 1 ? "day" : "days"} left`
-      : plan.plan === "free"
-        ? "See plans"
-        : plan.access_ends_at
-          ? `Through ${new Date(plan.access_ends_at).toLocaleDateString(undefined, { dateStyle: "medium" })}`
-          : undefined;
 
   return (
     <div className="account-groups">
-      <h3>Plan</h3>
-      <div className="account-group">
-        <Row
-          icon={<Sparkle size={16} />}
-          label={planName}
-          value={planValue}
-          onClick={plan ? () => setOpen("plans") : undefined}
-        />
-      </div>
-
       {email && (
         <>
           <h3>Sign-in</h3>
@@ -333,32 +292,6 @@ export function AccountSettings({
         />
       </div>
 
-      {open === "plans" && plan && (
-        <UpgradeSheet
-          account={plan}
-          onCheckout={
-            checkout
-              ? (interval) => {
-                  const url = checkoutUrl(interval);
-                  if (!url) return;
-                  if (platform().kind === "web") window.location.assign(url);
-                  else window.open(url, "_blank", "noreferrer");
-                }
-              : undefined
-          }
-          onManage={
-            checkout
-              ? () => {
-                  const url = new URL(checkout);
-                  url.searchParams.set("manage", "1");
-                  if (platform().kind === "web") window.location.assign(url.href);
-                  else window.open(url.href, "_blank", "noreferrer");
-                }
-              : undefined
-          }
-          onClose={shut}
-        />
-      )}
       {open === "email" && email && (
         <AccountDialog title="Change email" onClose={shut}>
           {(close) => <EmailChange email={email} close={close} />}

@@ -15942,29 +15942,6 @@ button.sheet-chip:hover,
   }
 }
 
-.trial-notice {
-  position: fixed;
-  z-index: 35;
-  inset-inline-start: 1rem;
-  bottom: max(1rem, env(safe-area-inset-bottom));
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.25rem;
-  border: 1px solid var(--rule);
-  border-radius: 0.75rem;
-  background: var(--paper);
-  color: var(--ink);
-  font-size: 0.8125rem;
-}
-
-.trial-notice button {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.45rem;
-}
-
 /* ── Account ──────────────────────────────────────────────────────────────
    As the phone lays out Settings: named groups on a raised plate, a tinted
    glyph tile per row, hairlines that start after the tile, a chevron where

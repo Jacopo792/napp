@@ -3,6 +3,21 @@
 This file records user-visible changes and security-relevant architecture
 changes. The commit history remains the detailed engineering record.
 
+## 1.0.4 – 2026-12-25
+
+### Changed
+
+- Every account has every feature: groups of up to eight, any number of groups,
+  books and theses, the whole version history and named versions. Groups that
+  turned view only when a trial ended take edits again.
+- One storage ceiling for everybody: 20 GB per account and 5 GB per group.
+
+### Removed
+
+- The Free and Plus plans, the trial and the plan row in Settings › Account,
+  with Stripe checkout, the billing portal, the payment webhooks and the App
+  Store purchase check.
+
 ## 1.0.3 – 2026-11-29
 
 ### Changed

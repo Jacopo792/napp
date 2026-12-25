@@ -38,7 +38,7 @@ export const SETTINGS_SECTIONS = [
         tone: "blue",
         name: "Account",
         icon: <IdCard size={16} />,
-        keywords: "free plus plan trial upgrade billing email delete policies",
+        keywords: "email password delete privacy terms policies support",
       },
       {
         id: "members",
